@@ -20,16 +20,20 @@ import java.io.File
 class PowerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val ctx: Context = app.applicationContext
-    private val prefs = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val prefs = ctx.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
     private val fileMutex = Mutex()
     private var lastSavedBucket = 0L
 
     /** ค่าดิบของเครื่องเป็น mA (true) หรือ µA (false, มาตรฐาน Android) */
-    var currentInMa by mutableStateOf(prefs.getBoolean(KEY_UNIT_MA, false))
+    var currentInMa by mutableStateOf(prefs.getBoolean(Prefs.KEY_UNIT_MA, false))
         private set
 
     /** สลับเครื่องหมายกระแส สำหรับเครื่องที่รายงาน +/− กลับด้าน */
-    var invertSign by mutableStateOf(prefs.getBoolean(KEY_INVERT, false))
+    var invertSign by mutableStateOf(prefs.getBoolean(Prefs.KEY_INVERT, false))
+        private set
+
+    /** แสดงค่าในแถบแจ้งเตือน (Foreground Service) */
+    var notifEnabled by mutableStateOf(prefs.getBoolean(Prefs.KEY_NOTIF, false))
         private set
 
     var reading by mutableStateOf(readBattery(ctx, currentInMa, invertSign))
@@ -63,6 +67,10 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun runSampling() {
         loadJob.join()
         while (true) {
+            // ผู้ใช้อาจกด "ปิด" จากปุ่มในแถบแจ้งเตือน
+            val notifPref = prefs.getBoolean(Prefs.KEY_NOTIF, false)
+            if (notifPref != notifEnabled) notifEnabled = notifPref
+
             val now = readBattery(ctx, currentInMa, invertSign)
             reading = now
             samples.add(now)
@@ -85,14 +93,20 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateCurrentInMa(value: Boolean) {
         currentInMa = value
-        prefs.edit().putBoolean(KEY_UNIT_MA, value).apply()
+        prefs.edit().putBoolean(Prefs.KEY_UNIT_MA, value).apply()
         onSettingChanged()
     }
 
     fun updateInvertSign(value: Boolean) {
         invertSign = value
-        prefs.edit().putBoolean(KEY_INVERT, value).apply()
+        prefs.edit().putBoolean(Prefs.KEY_INVERT, value).apply()
         onSettingChanged()
+    }
+
+    fun updateNotifEnabled(value: Boolean) {
+        notifEnabled = value
+        prefs.edit().putBoolean(Prefs.KEY_NOTIF, value).apply()
+        if (value) PowerNotificationService.start(ctx) else PowerNotificationService.stop(ctx)
     }
 
     private fun onSettingChanged() {
@@ -158,8 +172,6 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         private const val FILE_NAME = "power_history_v2.csv"
-        private const val KEY_UNIT_MA = "unit_ma"
-        private const val KEY_INVERT = "invert_sign"
         private const val MAX_SAMPLES = 60
         private const val MAX_HISTORY_ITEMS = 100
         private const val MAX_FILE_BYTES = 3L * 1024 * 1024

@@ -1,6 +1,10 @@
 package com.example.powermonitor
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -61,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -91,6 +96,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun hasNotifPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
 private fun fmt(value: Float?, digits: Int = 2): String =
     value?.let { String.format(Locale.US, "%,.${digits}f", it) } ?: "ไม่รองรับ"
 
@@ -111,6 +121,34 @@ fun PowerMonitorApp(vm: PowerViewModel = viewModel()) {
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             vm.runSampling()
+        }
+    }
+
+    // เปิดแถบแจ้งเตือนค้างไว้ถ้าผู้ใช้เปิดฟีเจอร์ไว้ (ถ้าสิทธิ์ถูกถอน ให้ปิดฟีเจอร์)
+    LaunchedEffect(Unit) {
+        if (vm.notifEnabled) {
+            if (hasNotifPermission(context)) PowerNotificationService.start(context)
+            else vm.updateNotifEnabled(false)
+        }
+    }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            vm.updateNotifEnabled(true)
+        } else {
+            Toast.makeText(context, "ต้องอนุญาตการแจ้งเตือนก่อนจึงจะแสดงในแถบแจ้งเตือนได้", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val onNotifToggle: (Boolean) -> Unit = { enable ->
+        if (!enable) {
+            vm.updateNotifEnabled(false)
+        } else if (hasNotifPermission(context)) {
+            vm.updateNotifEnabled(true)
+        } else {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -162,6 +200,8 @@ fun PowerMonitorApp(vm: PowerViewModel = viewModel()) {
                     r = vm.reading,
                     currentInMa = vm.currentInMa,
                     invertSign = vm.invertSign,
+                    notifEnabled = vm.notifEnabled,
+                    onNotifToggle = onNotifToggle,
                     onCurrentInMa = vm::updateCurrentInMa,
                     onInvertSign = vm::updateInvertSign,
                     modifier = Modifier.padding(padding)
@@ -193,6 +233,8 @@ private fun Dashboard(
     r: BatteryReading,
     currentInMa: Boolean,
     invertSign: Boolean,
+    notifEnabled: Boolean,
+    onNotifToggle: (Boolean) -> Unit,
     onCurrentInMa: (Boolean) -> Unit,
     onInvertSign: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -289,6 +331,7 @@ private fun Dashboard(
             Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("ตั้งค่าการอ่านค่า", color = White, fontWeight = FontWeight.SemiBold)
+                    SettingRow("แสดงค่าในแถบแจ้งเตือน (แบบ Ampere)", notifEnabled, onNotifToggle)
                     SettingRow("ค่าดิบเป็น mA (ปกติเป็น µA)", currentInMa, onCurrentInMa)
                     SettingRow("สลับเครื่องหมายกระแส +/−", invertSign, onInvertSign)
                 }
