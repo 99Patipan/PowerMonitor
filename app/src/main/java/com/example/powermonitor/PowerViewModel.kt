@@ -36,6 +36,10 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
     var notifEnabled by mutableStateOf(prefs.getBoolean(Prefs.KEY_NOTIF, false))
         private set
 
+    /** ค่าที่แสดงเป็นตัวเลขในแถบสถานะ */
+    var statusItem by mutableStateOf(StatusItem.fromName(prefs.getString(Prefs.KEY_STATUS_ITEM, null)))
+        private set
+
     var reading by mutableStateOf(readBattery(ctx, currentInMa, invertSign))
         private set
 
@@ -101,6 +105,11 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
         invertSign = value
         prefs.edit().putBoolean(Prefs.KEY_INVERT, value).apply()
         onSettingChanged()
+    }
+
+    fun updateStatusItem(item: StatusItem) {
+        statusItem = item
+        prefs.edit().putString(Prefs.KEY_STATUS_ITEM, item.name).apply()
     }
 
     fun updateNotifEnabled(value: Boolean) {

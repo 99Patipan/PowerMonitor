@@ -15,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -201,6 +204,8 @@ fun PowerMonitorApp(vm: PowerViewModel = viewModel()) {
                     currentInMa = vm.currentInMa,
                     invertSign = vm.invertSign,
                     notifEnabled = vm.notifEnabled,
+                    statusItem = vm.statusItem,
+                    onStatusItem = vm::updateStatusItem,
                     onNotifToggle = onNotifToggle,
                     onCurrentInMa = vm::updateCurrentInMa,
                     onInvertSign = vm::updateInvertSign,
@@ -234,6 +239,8 @@ private fun Dashboard(
     currentInMa: Boolean,
     invertSign: Boolean,
     notifEnabled: Boolean,
+    statusItem: StatusItem,
+    onStatusItem: (StatusItem) -> Unit,
     onNotifToggle: (Boolean) -> Unit,
     onCurrentInMa: (Boolean) -> Unit,
     onInvertSign: (Boolean) -> Unit,
@@ -332,6 +339,7 @@ private fun Dashboard(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("ตั้งค่าการอ่านค่า", color = White, fontWeight = FontWeight.SemiBold)
                     SettingRow("แสดงค่าในแถบแจ้งเตือน (แบบ Ampere)", notifEnabled, onNotifToggle)
+                    if (notifEnabled) StatusItemPicker(statusItem, onStatusItem)
                     SettingRow("ค่าดิบเป็น mA (ปกติเป็น µA)", currentInMa, onCurrentInMa)
                     SettingRow("สลับเครื่องหมายกระแส +/−", invertSign, onInvertSign)
                 }
@@ -342,6 +350,35 @@ private fun Dashboard(
                 "หมายเหตุ: กระแสนี้เป็นค่าที่ระบบรายงานฝั่งแบตเตอรี่ ไม่ใช่กระแส USB-C จากหัวชาร์จโดยตรง",
                 color = Muted, fontSize = 12.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun StatusItemPicker(selected: StatusItem, onSelect: (StatusItem) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "ค่าที่แสดงข้างนาฬิกา (แถบสถานะ)",
+            color = White, fontSize = 13.sp, modifier = Modifier.weight(1f)
+        )
+        Box {
+            OutlinedButton(onClick = { expanded = true }) { Text(selected.label, color = Green) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                StatusItem.entries.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(item.label) },
+                        onClick = {
+                            expanded = false
+                            onSelect(item)
+                        }
+                    )
+                }
+            }
         }
     }
 }
