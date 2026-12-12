@@ -1,6 +1,10 @@
 package com.example.powermonitor
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -11,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,6 +36,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -61,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -91,6 +99,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun hasNotifPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
 private fun fmt(value: Float?, digits: Int = 2): String =
     value?.let { String.format(Locale.US, "%,.${digits}f", it) } ?: "ไม่รองรับ"
 
@@ -111,6 +124,34 @@ fun PowerMonitorApp(vm: PowerViewModel = viewModel()) {
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             vm.runSampling()
+        }
+    }
+
+    // เปิดแถบแจ้งเตือนค้างไว้ถ้าผู้ใช้เปิดฟีเจอร์ไว้ (ถ้าสิทธิ์ถูกถอน ให้ปิดฟีเจอร์)
+    LaunchedEffect(Unit) {
+        if (vm.notifEnabled) {
+            if (hasNotifPermission(context)) PowerNotificationService.start(context)
+            else vm.updateNotifEnabled(false)
+        }
+    }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            vm.updateNotifEnabled(true)
+        } else {
+            Toast.makeText(context, "ต้องอนุญาตการแจ้งเตือนก่อนจึงจะแสดงในแถบแจ้งเตือนได้", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val onNotifToggle: (Boolean) -> Unit = { enable ->
+        if (!enable) {
+            vm.updateNotifEnabled(false)
+        } else if (hasNotifPermission(context)) {
+            vm.updateNotifEnabled(true)
+        } else {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -162,6 +203,10 @@ fun PowerMonitorApp(vm: PowerViewModel = viewModel()) {
                     r = vm.reading,
                     currentInMa = vm.currentInMa,
                     invertSign = vm.invertSign,
+                    notifEnabled = vm.notifEnabled,
+                    statusItem = vm.statusItem,
+                    onStatusItem = vm::updateStatusItem,
+                    onNotifToggle = onNotifToggle,
                     onCurrentInMa = vm::updateCurrentInMa,
                     onInvertSign = vm::updateInvertSign,
                     modifier = Modifier.padding(padding)
@@ -193,6 +238,10 @@ private fun Dashboard(
     r: BatteryReading,
     currentInMa: Boolean,
     invertSign: Boolean,
+    notifEnabled: Boolean,
+    statusItem: StatusItem,
+    onStatusItem: (StatusItem) -> Unit,
+    onNotifToggle: (Boolean) -> Unit,
     onCurrentInMa: (Boolean) -> Unit,
     onInvertSign: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -289,6 +338,8 @@ private fun Dashboard(
             Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("ตั้งค่าการอ่านค่า", color = White, fontWeight = FontWeight.SemiBold)
+                    SettingRow("แสดงค่าในแถบแจ้งเตือน (แบบ Ampere)", notifEnabled, onNotifToggle)
+                    if (notifEnabled) StatusItemPicker(statusItem, onStatusItem)
                     SettingRow("ค่าดิบเป็น mA (ปกติเป็น µA)", currentInMa, onCurrentInMa)
                     SettingRow("สลับเครื่องหมายกระแส +/−", invertSign, onInvertSign)
                 }
@@ -299,6 +350,35 @@ private fun Dashboard(
                 "หมายเหตุ: กระแสนี้เป็นค่าที่ระบบรายงานฝั่งแบตเตอรี่ ไม่ใช่กระแส USB-C จากหัวชาร์จโดยตรง",
                 color = Muted, fontSize = 12.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun StatusItemPicker(selected: StatusItem, onSelect: (StatusItem) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "ค่าที่แสดงข้างนาฬิกา (แถบสถานะ)",
+            color = White, fontSize = 13.sp, modifier = Modifier.weight(1f)
+        )
+        Box {
+            OutlinedButton(onClick = { expanded = true }) { Text(selected.label, color = Green) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                StatusItem.entries.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(item.label) },
+                        onClick = {
+                            expanded = false
+                            onSelect(item)
+                        }
+                    )
+                }
+            }
         }
     }
 }
