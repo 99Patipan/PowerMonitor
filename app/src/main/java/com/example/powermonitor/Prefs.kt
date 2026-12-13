@@ -8,6 +8,7 @@ object Prefs {
     const val KEY_NOTIF = "notif_enabled"
     const val KEY_STATUS_ITEM = "status_item"
     const val KEY_STATUS_ITEM2 = "status_item2"
+    const val KEY_NUMERIC_ICON = "numeric_icon"
 }
 
 /** ค่าที่จะวาดเป็นไอคอนตัวเลขในแถบสถานะ (ข้างนาฬิกา) */

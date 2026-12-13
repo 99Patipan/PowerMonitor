@@ -107,6 +107,15 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
         onSettingChanged()
     }
 
+    /** true = วาดตัวเลขเป็นไอคอน, false = ใช้ไอคอนสายฟ้ามาตรฐาน (ไว้ตรวจปัญหาการแสดงผลของเครื่อง) */
+    var numericIcon by mutableStateOf(prefs.getBoolean(Prefs.KEY_NUMERIC_ICON, true))
+        private set
+
+    fun updateNumericIcon(value: Boolean) {
+        numericIcon = value
+        prefs.edit().putBoolean(Prefs.KEY_NUMERIC_ICON, value).apply()
+    }
+
     /** ค่าที่สองข้างค่าแรก (null = ไม่แสดง) */
     var statusItem2 by mutableStateOf(StatusItem.fromNameOrNull(prefs.getString(Prefs.KEY_STATUS_ITEM2, null)))
         private set

@@ -206,6 +206,8 @@ fun PowerMonitorApp(vm: PowerViewModel = viewModel()) {
                     notifEnabled = vm.notifEnabled,
                     statusItem = vm.statusItem,
                     onStatusItem = vm::updateStatusItem,
+                    numericIcon = vm.numericIcon,
+                    onNumericIcon = vm::updateNumericIcon,
                     statusItem2 = vm.statusItem2,
                     onStatusItem2 = vm::updateStatusItem2,
                     onNotifToggle = onNotifToggle,
@@ -243,6 +245,8 @@ private fun Dashboard(
     notifEnabled: Boolean,
     statusItem: StatusItem,
     onStatusItem: (StatusItem) -> Unit,
+    numericIcon: Boolean,
+    onNumericIcon: (Boolean) -> Unit,
     statusItem2: StatusItem?,
     onStatusItem2: (StatusItem?) -> Unit,
     onNotifToggle: (Boolean) -> Unit,
@@ -344,8 +348,11 @@ private fun Dashboard(
                     Text("ตั้งค่าการอ่านค่า", color = White, fontWeight = FontWeight.SemiBold)
                     SettingRow("แสดงค่าในแถบแจ้งเตือน (แบบ Ampere)", notifEnabled, onNotifToggle)
                     if (notifEnabled) {
-                        StatusItemPicker("ค่าที่ 1 ข้างนาฬิกา", statusItem, false) { it?.let(onStatusItem) }
-                        StatusItemPicker("ค่าที่ 2 (ไอคอนข้างกัน)", statusItem2, true, onStatusItem2)
+                        SettingRow("วาดตัวเลขในแถบสถานะ (ปิด = ใช้ไอคอนสายฟ้า)", numericIcon, onNumericIcon)
+                        if (numericIcon) {
+                            StatusItemPicker("ค่าที่ 1 ข้างนาฬิกา", statusItem, false) { it?.let(onStatusItem) }
+                            StatusItemPicker("ค่าที่ 2 (บรรทัดล่างของไอคอน)", statusItem2, true, onStatusItem2)
+                        }
                     }
                     SettingRow("ค่าดิบเป็น mA (ปกติเป็น µA)", currentInMa, onCurrentInMa)
                     SettingRow("สลับเครื่องหมายกระแส +/−", invertSign, onInvertSign)
