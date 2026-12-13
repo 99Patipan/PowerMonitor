@@ -107,6 +107,15 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
         onSettingChanged()
     }
 
+    /** ค่าที่สองข้างค่าแรก (null = ไม่แสดง) */
+    var statusItem2 by mutableStateOf(StatusItem.fromNameOrNull(prefs.getString(Prefs.KEY_STATUS_ITEM2, null)))
+        private set
+
+    fun updateStatusItem2(item: StatusItem?) {
+        statusItem2 = item
+        prefs.edit().putString(Prefs.KEY_STATUS_ITEM2, item?.name).apply()
+    }
+
     fun updateStatusItem(item: StatusItem) {
         statusItem = item
         prefs.edit().putString(Prefs.KEY_STATUS_ITEM, item.name).apply()

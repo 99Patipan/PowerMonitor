@@ -206,6 +206,8 @@ fun PowerMonitorApp(vm: PowerViewModel = viewModel()) {
                     notifEnabled = vm.notifEnabled,
                     statusItem = vm.statusItem,
                     onStatusItem = vm::updateStatusItem,
+                    statusItem2 = vm.statusItem2,
+                    onStatusItem2 = vm::updateStatusItem2,
                     onNotifToggle = onNotifToggle,
                     onCurrentInMa = vm::updateCurrentInMa,
                     onInvertSign = vm::updateInvertSign,
@@ -241,6 +243,8 @@ private fun Dashboard(
     notifEnabled: Boolean,
     statusItem: StatusItem,
     onStatusItem: (StatusItem) -> Unit,
+    statusItem2: StatusItem?,
+    onStatusItem2: (StatusItem?) -> Unit,
     onNotifToggle: (Boolean) -> Unit,
     onCurrentInMa: (Boolean) -> Unit,
     onInvertSign: (Boolean) -> Unit,
@@ -339,7 +343,10 @@ private fun Dashboard(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("ตั้งค่าการอ่านค่า", color = White, fontWeight = FontWeight.SemiBold)
                     SettingRow("แสดงค่าในแถบแจ้งเตือน (แบบ Ampere)", notifEnabled, onNotifToggle)
-                    if (notifEnabled) StatusItemPicker(statusItem, onStatusItem)
+                    if (notifEnabled) {
+                        StatusItemPicker("ค่าที่ 1 ข้างนาฬิกา", statusItem, false) { it?.let(onStatusItem) }
+                        StatusItemPicker("ค่าที่ 2 (ไอคอนข้างกัน)", statusItem2, true, onStatusItem2)
+                    }
                     SettingRow("ค่าดิบเป็น mA (ปกติเป็น µA)", currentInMa, onCurrentInMa)
                     SettingRow("สลับเครื่องหมายกระแส +/−", invertSign, onInvertSign)
                 }
@@ -355,20 +362,33 @@ private fun Dashboard(
 }
 
 @Composable
-private fun StatusItemPicker(selected: StatusItem, onSelect: (StatusItem) -> Unit) {
+private fun StatusItemPicker(
+    title: String,
+    selected: StatusItem?,
+    allowNone: Boolean,
+    onSelect: (StatusItem?) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            "ค่าที่แสดงข้างนาฬิกา (แถบสถานะ)",
-            color = White, fontSize = 13.sp, modifier = Modifier.weight(1f)
-        )
+        Text(title, color = White, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Box {
-            OutlinedButton(onClick = { expanded = true }) { Text(selected.label, color = Green) }
+            OutlinedButton(onClick = { expanded = true }) {
+                Text(selected?.label ?: "ไม่แสดง", color = Green)
+            }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                if (allowNone) {
+                    DropdownMenuItem(
+                        text = { Text("ไม่แสดง") },
+                        onClick = {
+                            expanded = false
+                            onSelect(null)
+                        }
+                    )
+                }
                 StatusItem.entries.forEach { item ->
                     DropdownMenuItem(
                         text = { Text(item.label) },

@@ -53,6 +53,14 @@ class PowerNotificationService : Service() {
             setShowBadge(false)
         }
         nm.createNotificationChannel(channel)
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID_2, "Power Monitor (ค่าที่สอง)", NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "ไอคอนค่าที่สองในแถบสถานะ"
+                setShowBadge(false)
+            }
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -84,12 +92,14 @@ class PowerNotificationService : Service() {
         } else {
             startForeground(NOTIF_ID, notification)
         }
+        postSecond(getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager, first)
         startLoopIfNeeded()
         return START_STICKY
     }
 
     override fun onDestroy() {
         scope.cancel()
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID_2)
         super.onDestroy()
     }
 
@@ -102,6 +112,7 @@ class PowerNotificationService : Service() {
                 val r = readNow()
                 updateMinMax(r)
                 nm.notify(NOTIF_ID, buildNotification(r))
+                postSecond(nm, r)
             }
         }
     }
@@ -121,16 +132,27 @@ class PowerNotificationService : Service() {
     private fun num(v: Float?, digits: Int): String =
         v?.let { String.format(Locale.US, "%,.${digits}f", it) } ?: "----"
 
-    private var lastIconKey: String? = null
-    private var lastIcon: IconCompat? = null
+    private class IconCache {
+        var key: String? = null
+        var icon: IconCompat? = null
+    }
 
-    /** สร้างไอคอนตัวเลข 2 บรรทัด (ค่า + หน่วย) ให้แสดงในแถบสถานะ */
-    @Synchronized
-    private fun statusIcon(r: BatteryReading): IconCompat {
-        val item = StatusItem.fromName(prefs.getString(Prefs.KEY_STATUS_ITEM, null))
+    private val cache1 = IconCache()
+    private val cache2 = IconCache()
+
+    private fun primaryItem(): StatusItem =
+        StatusItem.fromName(prefs.getString(Prefs.KEY_STATUS_ITEM, null))
+
+    private fun secondItem(): StatusItem? {
+        val second = StatusItem.fromNameOrNull(prefs.getString(Prefs.KEY_STATUS_ITEM2, null))
+        return if (second == primaryItem()) null else second
+    }
+
+    /** ข้อความ 2 บรรทัดของไอคอน: (ค่า, หน่วย) */
+    private fun iconParts(r: BatteryReading, item: StatusItem): Pair<String, String> {
         val sign = r.signedMA?.let { if (it > 0f) "+" else if (it < 0f) "-" else "" } ?: ""
         fun f(v: Float?, d: Int) = v?.let { String.format(Locale.US, "%.${d}f", it) } ?: "--"
-        val (top, bottom) = when (item) {
+        return when (item) {
             StatusItem.CURRENT_MA -> f(r.currentMA, 0) to "mA$sign"
             StatusItem.CURRENT_A -> f(r.currentA, 2) to "A$sign"
             StatusItem.TEMPERATURE -> f(r.temperatureC, 1) to "°C"
@@ -138,13 +160,47 @@ class PowerNotificationService : Service() {
             StatusItem.POWER -> f(r.powerW, 1) to "W"
             StatusItem.LEVEL -> (r.level?.toString() ?: "--") to "%"
         }
+    }
+
+    /** สร้างไอคอนตัวเลข 2 บรรทัด (ค่า + หน่วย) ให้แสดงในแถบสถานะ */
+    @Synchronized
+    private fun statusIcon(r: BatteryReading, item: StatusItem, cache: IconCache): IconCompat {
+        val (top, bottom) = iconParts(r, item)
         val key = "$top|$bottom"
-        val cached = lastIcon
-        if (key == lastIconKey && cached != null) return cached
+        val cached = cache.icon
+        if (key == cache.key && cached != null) return cached
         val icon = IconCompat.createWithBitmap(renderIcon(top, bottom))
-        lastIconKey = key
-        lastIcon = icon
+        cache.key = key
+        cache.icon = icon
         return icon
+    }
+
+    /** แจ้งเตือนอันที่สอง เพื่อให้มีไอคอนตัวเลขดวงที่สองในแถบสถานะ */
+    private fun postSecond(nm: NotificationManager, r: BatteryReading) {
+        val item = secondItem()
+        if (item == null) {
+            nm.cancel(NOTIF_ID_2)
+            return
+        }
+        val (top, bottom) = iconParts(r, item)
+        val openApp = PendingIntent.getActivity(
+            this, 1, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val n = NotificationCompat.Builder(this, CHANNEL_ID_2)
+            .setSmallIcon(statusIcon(r, item, cache2))
+            .setContentTitle("$top $bottom")
+            .setContentText(item.label)
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        nm.notify(NOTIF_ID_2, n)
     }
 
     // ไอคอนแถบสถานะต้องเป็นสีขาวบนพื้นโปร่งใส (ระบบจะย้อมสีให้เอง)
@@ -185,7 +241,7 @@ class PowerNotificationService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(statusIcon(r))
+            .setSmallIcon(statusIcon(r, primaryItem(), cache1))
             .setContentTitle(title)
             .setContentText(line1)
             .setStyle(NotificationCompat.BigTextStyle().bigText("$line1\n$line2"))
@@ -204,7 +260,9 @@ class PowerNotificationService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "power_monitor_live"
+        private const val CHANNEL_ID_2 = "power_monitor_second"
         private const val NOTIF_ID = 1001
+        private const val NOTIF_ID_2 = 1002
         private const val ACTION_START = "com.example.powermonitor.START"
         private const val ACTION_STOP = "com.example.powermonitor.STOP"
         private const val ACTION_RESET = "com.example.powermonitor.RESET"
