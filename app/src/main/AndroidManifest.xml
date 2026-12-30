@@ -39,5 +39,25 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/power_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".PowerMiniWidgetProvider"
+            android:exported="false"
+            android:label="Power Monitor 1×1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/power_mini_widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".MiniWidgetConfigActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

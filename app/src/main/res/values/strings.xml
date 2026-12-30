@@ -1,3 +1,4 @@
 <resources>
     <string name="widget_description">แสดงกระแส แรงดัน อุณหภูมิ และกำลังไฟของแบตเตอรี่</string>
+    <string name="mini_widget_description">ไอคอน 1 ช่อง แสดงค่าเดียวที่เลือก เช่น อุณหภูมิ แรงดัน หรือกระแส</string>
 </resources>

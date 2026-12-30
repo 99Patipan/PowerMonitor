@@ -22,7 +22,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private fun readFromPrefs(context: Context): BatteryReading {
+        internal fun readFromPrefs(context: Context): BatteryReading {
             val prefs = context.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
             return readBattery(
                 context,
@@ -31,12 +31,15 @@ class PowerWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        /** อัปเดตทุกวิดเจ็ตที่วางอยู่ (ไม่ทำอะไรถ้ายังไม่มีวิดเจ็ต) */
+        /** อัปเดตทุกวิดเจ็ตที่วางอยู่ ทั้งแบบใหญ่และแบบ 1 ช่อง (ไม่ทำอะไรถ้ายังไม่มีวิดเจ็ต) */
         fun updateAll(context: Context, reading: BatteryReading? = null) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, PowerWidgetProvider::class.java))
-            if (ids.isEmpty()) return
-            manager.updateAppWidget(ids, buildViews(context, reading ?: readFromPrefs(context)))
+            val bigIds = manager.getAppWidgetIds(ComponentName(context, PowerWidgetProvider::class.java))
+            val miniIds = manager.getAppWidgetIds(ComponentName(context, PowerMiniWidgetProvider::class.java))
+            if (bigIds.isEmpty() && miniIds.isEmpty()) return
+            val r = reading ?: readFromPrefs(context)
+            if (bigIds.isNotEmpty()) manager.updateAppWidget(bigIds, buildViews(context, r))
+            if (miniIds.isNotEmpty()) PowerMiniWidgetProvider.update(context, manager, miniIds, r)
         }
 
         private fun fmt(v: Float?, digits: Int): String =
