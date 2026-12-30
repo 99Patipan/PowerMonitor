@@ -86,6 +86,7 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
                 val line = now.toCsvLine()
                 history.add(0, line)
                 if (history.size > MAX_HISTORY_ITEMS) history.removeAt(history.lastIndex)
+                PowerWidgetProvider.updateAll(ctx, now)
                 val ok = withContext(Dispatchers.IO) {
                     fileMutex.withLock { runCatching { appendLine(line) }.isSuccess }
                 }
@@ -105,6 +106,24 @@ class PowerViewModel(app: Application) : AndroidViewModel(app) {
         invertSign = value
         prefs.edit().putBoolean(Prefs.KEY_INVERT, value).apply()
         onSettingChanged()
+    }
+
+    /** true = วาดตัวเลขเป็นไอคอน, false = ใช้ไอคอนสายฟ้ามาตรฐาน (ไว้ตรวจปัญหาการแสดงผลของเครื่อง) */
+    var numericIcon by mutableStateOf(prefs.getBoolean(Prefs.KEY_NUMERIC_ICON, true))
+        private set
+
+    fun updateNumericIcon(value: Boolean) {
+        numericIcon = value
+        prefs.edit().putBoolean(Prefs.KEY_NUMERIC_ICON, value).apply()
+    }
+
+    /** ค่าที่สองข้างค่าแรก (null = ไม่แสดง) */
+    var statusItem2 by mutableStateOf(StatusItem.fromNameOrNull(prefs.getString(Prefs.KEY_STATUS_ITEM2, null)))
+        private set
+
+    fun updateStatusItem2(item: StatusItem?) {
+        statusItem2 = item
+        prefs.edit().putString(Prefs.KEY_STATUS_ITEM2, item?.name).apply()
     }
 
     fun updateStatusItem(item: StatusItem) {

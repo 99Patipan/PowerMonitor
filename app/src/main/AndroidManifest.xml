@@ -27,5 +27,17 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Show live battery current, voltage and temperature in an ongoing notification" />
         </service>
+
+        <receiver
+            android:name=".PowerWidgetProvider"
+            android:exported="false"
+            android:label="Power Monitor">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/power_widget_info" />
+        </receiver>
     </application>
 </manifest>
