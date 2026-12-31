@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mini_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/mini_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+        <TextView
+            android:id="@+id/m_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:shadowColor="#B3000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="--"
+            android:textColor="#FFC3D0DB"
+            android:textSize="9sp" />
+
+        <TextView
+            android:id="@+id/m_value"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:shadowColor="#B3000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:autoSizeMaxTextSize="22sp"
+            android:autoSizeMinTextSize="10sp"
+            android:autoSizeTextType="uniform"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="--"
+            android:textColor="#FF55E69A"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/m_unit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:shadowColor="#B3000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text=""
+            android:textColor="#FFF4F7FA"
+            android:textSize="11sp" />
+    </LinearLayout>
+</FrameLayout>

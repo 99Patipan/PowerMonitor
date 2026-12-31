@@ -7,6 +7,8 @@ object Prefs {
     const val KEY_INVERT = "invert_sign"
     const val KEY_NOTIF = "notif_enabled"
     const val KEY_STATUS_ITEM = "status_item"
+    const val KEY_STATUS_ITEM2 = "status_item2"
+    const val KEY_NUMERIC_ICON = "numeric_icon"
 }
 
 /** ค่าที่จะวาดเป็นไอคอนตัวเลขในแถบสถานะ (ข้างนาฬิกา) */
@@ -21,5 +23,9 @@ enum class StatusItem(val label: String) {
     companion object {
         fun fromName(name: String?): StatusItem =
             entries.firstOrNull { it.name == name } ?: CURRENT_MA
+
+        /** null = ไม่แสดง */
+        fun fromNameOrNull(name: String?): StatusItem? =
+            entries.firstOrNull { it.name == name }
     }
 }
